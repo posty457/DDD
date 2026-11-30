@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Don’t DJ December 2026</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f7fb;--card:#fff;--text:#14202e;--muted:#6b7a8c;--accent:#2f6fed;--ok:#1fa97a;--line:#dde4ee;--today:#ffb020}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1520;--card:#17212f;--text:#eaf0f8;--muted:#8c9bb0;--accent:#6c9bff;--ok:#33c79a;--line:#26354a;--today:#ffc14d}}
+:root[data-theme="dark"]{--bg:#0e1520;--card:#17212f;--text:#eaf0f8;--muted:#8c9bb0;--accent:#6c9bff;--ok:#33c79a;--line:#26354a;--today:#ffc14d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:16px}
+main{max-width:520px;margin:0 auto}
+h1{font-size:1.6rem;margin:8px 0 2px;text-align:center}
+.sub{text-align:center;color:var(--muted);font-size:.9rem;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.name{font-weight:700;font-size:1.05rem}
+.stat{color:var(--muted);font-size:.85rem}
+.stat b{color:var(--ok);font-size:1.1rem}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font-size:.85rem;display:flex;align-items:center;justify-content:center;padding:0;font-family:inherit}
+.day.future{opacity:.35}
+.day.today{border:2px solid var(--today)}
+.day.done{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+.day.mine:not(.future){cursor:pointer}
+.day:disabled{cursor:default}
+input,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:1rem;margin-bottom:8px;font-family:inherit}
+textarea{font-size:.8rem;height:64px;word-break:break-all}
+button.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:.95rem;margin-right:6px}
+button.btn.alt{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.msg{color:var(--muted);font-size:.85rem;margin:0 0 10px}
+h2{font-size:1rem;margin:0 0 6px}
+.hint{color:var(--muted);font-size:.8rem;text-align:center;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🚫🎧 Don’t DJ December</h1>
+  <div class="sub" id="clock">December 2026</div>
+  <div id="app"></div>
+  <div class="hint">Tap today’s box after midnight to check in. Tap again to undo.</div>
+</main>
+<script>
+(function(){
+  var YEAR=2026, MONTH=11, app=document.getElementById('app'), clock=document.getElementById('clock');
+  var store=null;
+  try{store=window.localStorage;store.setItem('nnd_t','1');store.removeItem('nnd_t');}catch(e){store=null;}
+  var mem={};
+  function get(k){try{return store?store.getItem(k):(mem[k]||null)}catch(e){return mem[k]||null}}
+  function set(k,v){mem[k]=v;try{if(store)store.setItem(k,v)}catch(e){}}
+
+  var me={name:'',ticks:{}}, buddy=null, showCode=false;
+  try{var s=JSON.parse(get('nnd_me')||'null'); if(s) me=s;}catch(e){}
+  try{buddy=JSON.parse(get('nnd_buddy')||'null');}catch(e){}
+
+  function pad(n){return n<10?'0'+n:''+n}
+  function key(d){return YEAR+'-12-'+pad(d)}
+  function todayInfo(){
+    var n=new Date();
+    if(n.getFullYear()<YEAR||(n.getFullYear()===YEAR&&n.getMonth()<MONTH)) return 0;
+    if(n.getFullYear()>YEAR||(n.getFullYear()===YEAR&&n.getMonth()>MONTH)) return 99;
+    return n.getDate();
+  }
+  function count(t){var c=0;for(var d=1;d<=31;d++) if(t&&t[key(d)]) c++;return c}
+  function streak(t,today){
+    var last=Math.min(today,31), s=0;
+    for(var d=last;d>=1;d--){ if(t&&t[key(d)]) s++; else if(d===last&&d===today) continue; else break; }
+    return s;
+  }
+  function encode(){
+    var bits='';for(var d=1;d<=31;d++) bits+=me.ticks[key(d)]?'1':'0';
+    try{return btoa(unescape(encodeURIComponent(me.name+'|'+bits)));}catch(e){return ''}
+  }
+  function decode(code){
+    try{
+      var raw=decodeURIComponent(escape(atob(code.trim()))), i=raw.lastIndexOf('|');
+      var name=raw.slice(0,i), bits=raw.slice(i+1);
+      if(bits.length!==31||/[^01]/.test(bits)) return null;
+      var t={};for(var d=1;d<=31;d++) if(bits[d-1]==='1') t[key(d)]=true;
+      return {name:name,ticks:t};
+    }catch(e){return null}
+  }
+
+  function tickClock(){
+    var n=new Date(), t=todayInfo();
+    if(t===0){var ms=new Date(YEAR,MONTH,1)-n;clock.textContent='Starts at midnight · '+Math.floor(ms/3600000)+'h '+Math.floor(ms%3600000/60000)+'m to go';}
+    else if(t===99){clock.textContent='December is over. Respect. 🏆';}
+    else{var m2=new Date(YEAR,MONTH,t+1)-n;clock.textContent='Day '+t+' of 31 · next check-in in '+Math.floor(m2/3600000)+'h '+Math.floor(m2%3600000/60000)+'m';}
+  }
+
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+
+  function card(data,mine){
+    var t=todayInfo(), c=el('div','card'), top=el('div','top');
+    top.appendChild(el('div','name',(data.name||'Player')+(mine?' (you)':'')));
+    var st=el('div','stat'); st.appendChild(el('b',null,count(data.ticks)));
+    st.appendChild(document.createTextNode(' days · 🔥 '+streak(data.ticks,t)));
+    top.appendChild(st); c.appendChild(top);
+    var g=el('div','grid');
+    for(var d=1;d<=31;d++){(function(d){
+      var done=data.ticks&&data.ticks[key(d)];
+      var b=el('button','day'+(mine?' mine':'')+(done?' done':'')+(d>t?' future':'')+(d===t?' today':''),done?'✓':d);
+      b.type='button';
+      if(!mine||d>t) b.disabled=true; else b.addEventListener('click',function(){toggle(d)});
+      g.appendChild(b);
+    })(d);}
+    c.appendChild(g); return c;
+  }
+
+  function render(){
+    app.textContent='';
+    if(!me.name){
+      var c=el('div','card'); c.appendChild(el('h2',null,'Join the challenge'));
+      var i=el('input'); i.placeholder='Your name'; i.maxLength=24;
+      var b=el('button','btn','Start'); 
+      b.addEventListener('click',function(){var v=i.value.trim();if(!v)return;me.name=v;save();render();});
+      c.appendChild(i);c.appendChild(b);app.appendChild(c);return;
+    }
+    app.appendChild(card(me,true));
+
+    if(buddy) app.appendChild(card(buddy,false));
+
+    var s=el('div','card'); s.appendChild(el('h2',null,buddy?'Update your buddy’s progress':'Add your buddy'));
+    s.appendChild(el('p','msg','Your progress lives on your own device. To compare, send each other your code (text it), then paste theirs here.'));
+    var mine=el('textarea'); mine.readOnly=true; mine.value=encode();
+    var bar=el('div');
+    var cp=el('button','btn','Copy my code');
+    cp.addEventListener('click',function(){
+      mine.select();
+      try{navigator.clipboard.writeText(mine.value).then(function(){cp.textContent='Copied ✓'},function(){document.execCommand('copy');cp.textContent='Copied ✓'});}
+      catch(e){try{document.execCommand('copy');cp.textContent='Copied ✓';}catch(e2){}}
+    });
+    bar.appendChild(cp);
+    var lab=el('p','msg','My code (select + copy if the button doesn’t work):');
+    s.appendChild(lab);s.appendChild(mine);s.appendChild(bar);
+    var inp=el('textarea'); inp.placeholder='Paste your buddy’s code here'; inp.style.marginTop='12px';
+    var ld=el('button','btn alt','Load buddy'); var err=el('p','msg','');
+    ld.addEventListener('click',function(){
+      var r=decode(inp.value); if(!r){err.textContent='That code didn’t work. Ask them to copy it again.';return;}
+      buddy=r;set('nnd_buddy',JSON.stringify(buddy));render();
+    });
+    s.appendChild(inp);s.appendChild(ld);s.appendChild(err);
+    app.appendChild(s);
+  }
+
+  function save(){set('nnd_me',JSON.stringify(me))}
+  function toggle(d){var k=key(d);if(me.ticks[k])delete me.ticks[k];else me.ticks[k]=true;save();render();}
+
+  tickClock();setInterval(tickClock,60000);render();
+})();
+</script>
+</body>
+</html>
